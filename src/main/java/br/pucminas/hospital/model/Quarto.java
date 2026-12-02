@@ -27,6 +27,10 @@ public class Quarto {
     @NotNull
     private TipoQuarto tipo;
 
+    /**
+     * Ocupação persistida (não calculada por consulta): em MongoDB, manter o contador no documento
+     * permite validar/atualizar a vaga de forma atômica com @Version, evitando contagem custosa e condição de corrida.
+     */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private int ocupacaoAtual = 0;
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -43,12 +47,21 @@ public class Quarto {
         tipo.validarCapacidade(capacidadeMax);
     }
 
-    public boolean temVaga() {
+    public boolean temVagaDisponivel() {
         return ocupacaoAtual < capacidadeMax;
     }
 
+    /** Alias mantido para compatibilidade com código existente. */
+    public boolean temVaga() {
+        return temVagaDisponivel();
+    }
+
+    public int getVagasDisponiveis() {
+        return Math.max(0, capacidadeMax - ocupacaoAtual);
+    }
+
     public void ocupar() {
-        if (!temVaga()) {
+        if (!temVagaDisponivel()) {
             throw new RegraNegocioException("O quarto " + numId + " já atingiu a capacidade máxima.");
         }
         ocupacaoAtual++;
@@ -56,7 +69,7 @@ public class Quarto {
     }
 
     public void liberar() {
-        if (ocupacaoAtual == 0) {
+        if (ocupacaoAtual <= 0) {
             throw new RegraNegocioException("O quarto " + numId + " já está vazio.");
         }
         ocupacaoAtual--;
@@ -64,6 +77,6 @@ public class Quarto {
     }
 
     public void atualizarSituacao() {
-        situacao = temVaga() ? SituacaoQuarto.DISPONIVEL : SituacaoQuarto.OCUPADO;
+        situacao = temVagaDisponivel() ? SituacaoQuarto.DISPONIVEL : SituacaoQuarto.OCUPADO;
     }
 }

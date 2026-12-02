@@ -17,17 +17,27 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<Map<String, Object>> naoEncontrado(RecursoNaoEncontradoException e) {
-        return resposta(HttpStatus.NOT_FOUND, e.getMessage());
+        return resposta(HttpStatus.NOT_FOUND, "RECURSO_NAO_ENCONTRADO", e.getMessage());
     }
 
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<Map<String, Object>> regraNegocio(RegraNegocioException e) {
-        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, "REGRA_NEGOCIO", e.getMessage());
     }
 
     @ExceptionHandler(RequisicaoInvalidaException.class)
     public ResponseEntity<Map<String, Object>> requisicaoInvalida(RequisicaoInvalidaException e) {
-        return resposta(HttpStatus.BAD_REQUEST, e.getMessage());
+        return resposta(HttpStatus.BAD_REQUEST, "REQUISICAO_INVALIDA", e.getMessage());
+    }
+
+    @ExceptionHandler(QuartoSemVagasException.class)
+    public ResponseEntity<Map<String, Object>> quartoSemVagas(QuartoSemVagasException e) {
+        return resposta(HttpStatus.CONFLICT, "QUARTO_SEM_VAGAS", e.getMessage());
+    }
+
+    @ExceptionHandler(InternacaoAtivaException.class)
+    public ResponseEntity<Map<String, Object>> internacaoAtiva(InternacaoAtivaException e) {
+        return resposta(HttpStatus.CONFLICT, "INTERNACAO_ATIVA", e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -35,19 +45,20 @@ public class GlobalExceptionHandler {
         String msg = e.getBindingResult().getFieldErrors().stream()
                 .map(f -> f.getField() + ": " + f.getDefaultMessage())
                 .collect(Collectors.joining("; "));
-        return resposta(HttpStatus.BAD_REQUEST, msg);
+        return resposta(HttpStatus.BAD_REQUEST, "VALIDACAO", msg);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> jsonInvalido(HttpMessageNotReadableException e) {
-        return resposta(HttpStatus.BAD_REQUEST,
+        return resposta(HttpStatus.BAD_REQUEST, "JSON_INVALIDO",
                 "JSON inválido. Confira o campo \"tipo\", enums e formatos de data (AAAA-MM-DD) e hora (HH:mm).");
     }
 
-    private ResponseEntity<Map<String, Object>> resposta(HttpStatus status, String mensagem) {
+    private ResponseEntity<Map<String, Object>> resposta(HttpStatus status, String erro, String mensagem) {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("timestamp", LocalDateTime.now().toString());
         corpo.put("status", status.value());
+        corpo.put("erro", erro);
         corpo.put("mensagem", mensagem);
         return ResponseEntity.status(status).body(corpo);
     }

@@ -30,6 +30,25 @@ h3 {
     color: #5d6f6d;
 }
 
+.msg {
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.msg.erro {
+    background: #fbeceb;
+    color: #8a1f17;
+    border: 1px solid #efc0bc;
+}
+
+.msg.sucesso {
+    background: #dff1e8;
+    color: #17603a;
+    border: 1px solid #b9dbc9;
+}
+
 /* LAYOUT GERAL */
 
 .app {

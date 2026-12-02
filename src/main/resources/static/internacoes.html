@@ -7,51 +7,227 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div class="app">
-        <aside class="sidebar">
-            <h2>NexaMed</h2>
-            <nav>
-                <a href="index.html">Início</a>
-                <a href="pacientes.html">Pacientes</a>
-                <a href="profissionais.html">Profissionais</a>
-                <a href="quartos.html">Quartos</a>
-                <a href="consultas.html">Consultas</a>
-                <a href="internacoes.html" class="active">Internações</a>
-                <a href="historico.html">Histórico médico</a>
-            </nav>
-        </aside>
-        <main class="content">
-            <h1>Internações</h1>
-            <section class="card">
-                <h2>Nova internação</h2>
-                <form class="form">
-                    <label>Paciente<select><option value="">Selecione</option><option>Maria Silva</option><option>João Souza</option><option>Ana Pereira</option></select></label>
-                    <label>Profissional responsável<select><option value="">Selecione</option><option>Dr. Carlos Lima (Cardiologia)</option><option>Dra. Paula Rocha (Pediatria)</option></select></label>
-                    <label>Quarto<select><option value="">Selecione</option><option>101 (1 vaga)</option><option>201 (3 vagas)</option></select></label>
-                    <label>Data de entrada<input type="date" placeholder=""></label>
-                    <label>Data prevista de alta<input type="date" placeholder=""></label>
-                    <label>Data efetiva de alta<input type="date" placeholder=""></label>
-                    <label>Observações<textarea rows="3"></textarea></label>
-                    <div class="actions">
-                        <button type="submit">Registrar internação</button><button type="reset" class="secondary">Limpar</button>
-                    </div>
-                </form>
-            </section>
-            <section class="card">
-                <h2>Internações</h2>
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr><th>Paciente</th><th>Profissional</th><th>Quarto</th><th>Entrada</th><th>Alta prevista</th><th>Alta efetiva</th><th>Situação</th><th>Ações</th></tr>
-                        </thead>
-                        <tbody>
-                            <tr><td>Maria Silva</td><td>Dr. Carlos Lima</td><td>101</td><td>02/10/2026</td><td>09/10/2026</td><td>-</td><td><span class="tag busy">Em andamento</span></td><td><button>Encerrar</button> <button class="secondary">Editar</button></td></tr>
-                            <tr><td>João Souza</td><td>Dra. Paula Rocha</td><td>102</td><td>20/09/2026</td><td>25/09/2026</td><td>24/09/2026</td><td><span class="tag ok">Encerrada</span></td><td><button class="secondary">Ver</button></td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        </main>
-    </div>
+  <div class="app">
+    <aside class="sidebar">
+      <h2>NexaMed</h2>
+      <nav>
+        <a href="index.html">Início</a>
+        <a href="pacientes.html">Pacientes</a>
+        <a href="profissionais.html">Profissionais</a>
+        <a href="quartos.html">Quartos</a>
+        <a href="consultas.html">Consultas</a>
+        <a href="internacoes.html" class="active">Internações</a>
+        <a href="historico.html">Histórico médico</a>
+      </nav>
+    </aside>
+    <main class="content">
+      <h1>Internações</h1>
+      <div id="mensagem"></div>
+
+      <section class="card">
+        <h2>Nova internação</h2>
+        <form id="formInternacao" class="form">
+          <label>Paciente
+            <select id="pacienteId" required>
+              <option value="">Selecione</option>
+            </select>
+          </label>
+          <label>Quarto disponível
+            <select id="quartoId" required>
+              <option value="">Selecione</option>
+            </select>
+          </label>
+          <div class="actions">
+            <button type="submit">Registrar internação</button>
+            <button type="reset" class="secondary">Limpar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Internações ativas</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Paciente</th><th>Quarto</th><th>Entrada</th><th>Situação</th><th>Ações</th></tr>
+            </thead>
+            <tbody id="tabelaAtivas">
+              <tr><td colspan="5" class="muted">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Todas as internações</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Paciente</th><th>Quarto</th><th>Entrada</th><th>Saída</th><th>Situação</th></tr>
+            </thead>
+            <tbody id="tabelaTodas">
+              <tr><td colspan="5" class="muted">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API = '';
+    const msg = document.getElementById('mensagem');
+
+    function mostrarMensagem(texto, tipo = 'erro') {
+      msg.className = 'msg ' + tipo;
+      msg.textContent = texto;
+      setTimeout(() => { if (msg.textContent === texto) { msg.textContent = ''; msg.className = ''; } }, 5000);
+    }
+
+    function formatarData(data) {
+      if (!data) return '-';
+      const [ano, mes, dia] = data.split('-');
+      return `${dia}/${mes}/${ano}`;
+    }
+
+    async function lerErro(res) {
+      try {
+        const body = await res.json();
+        return body.mensagem || body.erro || 'Erro na requisição.';
+      } catch {
+        return 'Erro na requisição.';
+      }
+    }
+
+    async function carregarPacientes() {
+      const res = await fetch(`${API}/pacientes`);
+      if (!res.ok) throw new Error(await lerErro(res));
+      const pacientes = await res.json();
+      const select = document.getElementById('pacienteId');
+      select.innerHTML = '<option value="">Selecione</option>';
+      pacientes.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.nome} (${p.cpf || 'sem CPF'})`;
+        select.appendChild(opt);
+      });
+    }
+
+    async function carregarQuartosDisponiveis() {
+      const res = await fetch(`${API}/quartos/disponiveis`);
+      if (!res.ok) throw new Error(await lerErro(res));
+      const quartos = await res.json();
+      const select = document.getElementById('quartoId');
+      select.innerHTML = '<option value="">Selecione</option>';
+      quartos.forEach(q => {
+        const opt = document.createElement('option');
+        opt.value = q.id;
+        opt.textContent = `Quarto ${q.numId} - ${q.tipo} (${q.vagasDisponiveis} vaga(s))`;
+        select.appendChild(opt);
+      });
+      if (quartos.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Nenhum quarto disponível';
+        select.appendChild(opt);
+      }
+    }
+
+    async function carregarInternacoes() {
+      const res = await fetch(`${API}/internacoes`);
+      if (!res.ok) throw new Error(await lerErro(res));
+      const internacoes = await res.json();
+      renderAtivas(internacoes.filter(i => i.ativa));
+      renderTodas(internacoes);
+    }
+
+    function renderAtivas(internacoes) {
+      const tbody = document.getElementById('tabelaAtivas');
+      if (internacoes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Nenhuma internação ativa.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '';
+      internacoes.forEach(i => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i.pacienteId}</td>
+          <td>${i.numeroQuarto || i.quartoId}</td>
+          <td>${formatarData(i.dataEntrada)}</td>
+          <td><span class="tag busy">Em andamento</span></td>
+          <td><button data-id="${i.id}" class="btn-alta">Dar alta</button></td>`;
+        tbody.appendChild(tr);
+      });
+      tbody.querySelectorAll('.btn-alta').forEach(btn => {
+        btn.addEventListener('click', () => darAlta(btn.dataset.id));
+      });
+    }
+
+    function renderTodas(internacoes) {
+      const tbody = document.getElementById('tabelaTodas');
+      if (internacoes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Nenhuma internação registrada.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '';
+      internacoes.forEach(i => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i.pacienteId}</td>
+          <td>${i.numeroQuarto || i.quartoId}</td>
+          <td>${formatarData(i.dataEntrada)}</td>
+          <td>${formatarData(i.dataSaida)}</td>
+          <td>${i.ativa ? '<span class="tag busy">Em andamento</span>' : '<span class="tag ok">Encerrada</span>'}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function darAlta(id) {
+      try {
+        const res = await fetch(`${API}/internacoes/${id}/alta`, { method: 'PUT' });
+        if (!res.ok) throw new Error(await lerErro(res));
+        mostrarMensagem('Alta registrada com sucesso.', 'sucesso');
+        await atualizarTudo();
+      } catch (e) {
+        mostrarMensagem(e.message);
+      }
+    }
+
+    document.getElementById('formInternacao').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        pacienteId: document.getElementById('pacienteId').value,
+        quartoId: document.getElementById('quartoId').value
+      };
+      try {
+        const res = await fetch(`${API}/internacoes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(await lerErro(res));
+        e.target.reset();
+        mostrarMensagem('Internação registrada com sucesso.', 'sucesso');
+        await atualizarTudo();
+      } catch (err) {
+        mostrarMensagem(err.message);
+      }
+    });
+
+    async function atualizarTudo() {
+      await Promise.all([carregarQuartosDisponiveis(), carregarInternacoes()]);
+    }
+
+    async function init() {
+      try {
+        await carregarPacientes();
+        await atualizarTudo();
+      } catch (e) {
+        mostrarMensagem(e.message);
+      }
+    }
+
+    init();
+  </script>
 </body>
 </html>

@@ -7,45 +7,123 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div class="app">
-        <aside class="sidebar">
-            <h2>NexaMed</h2>
-            <nav>
-                <a href="index.html">Início</a>
-                <a href="pacientes.html">Pacientes</a>
-                <a href="profissionais.html">Profissionais</a>
-                <a href="quartos.html" class="active">Quartos</a>
-                <a href="consultas.html">Consultas</a>
-                <a href="internacoes.html">Internações</a>
-                <a href="historico.html">Histórico médico</a>
-            </nav>
-        </aside>
-        <main class="content">
-            <h1>Quartos</h1>
-            <section class="card">
-                <h2>Novo quarto</h2>
-                <form class="form">
-                    <label>Número de identificação<input type="number" placeholder="101"></label>
-                    <label>Andar<input type="number" placeholder="1"></label>
-                    <label>Capacidade de pacientes<input type="number" placeholder="2"></label>
-                    <label>Situação atual<select><option value="">Selecione</option><option>Disponível</option><option>Ocupado</option></select></label>
-                    <div class="actions"><button type="submit">Salvar quarto</button><button type="reset" class="secondary">Limpar</button></div>
-                </form>
-            </section>
-            <section class="card">
-                <h2>Quartos cadastrados</h2>
-                <div class="table-wrap">
-                    <table>
-                        <thead><tr><th>Número</th><th>Andar</th><th>Capacidade</th><th>Ocupação</th><th>Situação</th><th>Ações</th></tr></thead>
-                        <tbody>
-                        <tr><td>101</td><td>1</td><td>2</td><td>1 de 2</td><td><span class="tag ok">Disponível</span></td><td><button class="secondary">Editar</button> <button class="danger">Excluir</button></td></tr>
-                        <tr><td>102</td><td>1</td><td>1</td><td>1 de 1</td><td><span class="tag busy">Ocupado</span></td><td><button class="secondary">Editar</button> <button class="danger">Excluir</button></td></tr>
-                        <tr><td>201</td><td>2</td><td>3</td><td>0 de 3</td><td><span class="tag ok">Disponível</span></td><td><button class="secondary">Editar</button> <button class="danger">Excluir</button></td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        </main>
-    </div>
+  <div class="app">
+    <aside class="sidebar">
+      <h2>NexaMed</h2>
+      <nav>
+        <a href="index.html">Início</a>
+        <a href="pacientes.html">Pacientes</a>
+        <a href="profissionais.html">Profissionais</a>
+        <a href="quartos.html" class="active">Quartos</a>
+        <a href="consultas.html">Consultas</a>
+        <a href="internacoes.html">Internações</a>
+        <a href="historico.html">Histórico médico</a>
+      </nav>
+    </aside>
+    <main class="content">
+      <h1>Quartos</h1>
+      <div id="mensagem"></div>
+
+      <section class="card">
+        <h2>Novo quarto</h2>
+        <form id="formQuarto" class="form">
+          <label>Número de identificação<input id="numId" type="text" placeholder="101" required></label>
+          <label>Andar<input id="andar" type="number" placeholder="1" value="1"></label>
+          <label>Capacidade máxima<input id="capacidadeMax" type="number" min="1" placeholder="2" required></label>
+          <label>Tipo
+            <select id="tipo" required>
+              <option value="">Selecione</option>
+              <option value="ENFERMARIA">ENFERMARIA</option>
+              <option value="APARTAMENTO">APARTAMENTO</option>
+              <option value="UTI">UTI</option>
+            </select>
+          </label>
+          <div class="actions">
+            <button type="submit">Salvar quarto</button>
+            <button type="reset" class="secondary">Limpar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Quartos cadastrados</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Número</th><th>Andar</th><th>Tipo</th><th>Capacidade</th><th>Ocupação</th><th>Situação</th></tr>
+            </thead>
+            <tbody id="tabelaQuartos">
+              <tr><td colspan="6" class="muted">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API = '';
+    const msg = document.getElementById('mensagem');
+
+    function mostrarMensagem(texto, tipo = 'erro') {
+      msg.className = 'msg ' + tipo;
+      msg.textContent = texto;
+      setTimeout(() => { if (msg.textContent === texto) { msg.textContent = ''; msg.className = ''; } }, 5000);
+    }
+
+    async function lerErro(res) {
+      try {
+        const body = await res.json();
+        return body.mensagem || body.erro || 'Erro na requisição.';
+      } catch {
+        return 'Erro na requisição.';
+      }
+    }
+
+    async function carregarQuartos() {
+      const res = await fetch(`${API}/quartos`);
+      if (!res.ok) throw new Error(await lerErro(res));
+      const quartos = await res.json();
+      const tbody = document.getElementById('tabelaQuartos');
+      if (quartos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">Nenhum quarto cadastrado.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = quartos.map(q => `
+        <tr>
+          <td>${q.numId}</td>
+          <td>${q.andar}</td>
+          <td>${q.tipo}</td>
+          <td>${q.capacidadeMax}</td>
+          <td>${q.ocupacaoAtual} de ${q.capacidadeMax}</td>
+          <td>${q.vagasDisponiveis > 0 ? '<span class="tag ok">Disponível</span>' : '<span class="tag busy">Ocupado</span>'}</td>
+        </tr>`).join('');
+    }
+
+    document.getElementById('formQuarto').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        numId: document.getElementById('numId').value,
+        andar: parseInt(document.getElementById('andar').value || '0', 10),
+        capacidadeMax: parseInt(document.getElementById('capacidadeMax').value, 10),
+        tipo: document.getElementById('tipo').value
+      };
+      try {
+        const res = await fetch(`${API}/quartos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(await lerErro(res));
+        e.target.reset();
+        mostrarMensagem('Quarto salvo com sucesso.', 'sucesso');
+        await carregarQuartos();
+      } catch (err) {
+        mostrarMensagem(err.message);
+      }
+    });
+
+    carregarQuartos().catch(e => mostrarMensagem(e.message));
+  </script>
 </body>
 </html>

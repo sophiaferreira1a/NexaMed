@@ -1,10 +1,14 @@
 package br.pucminas.hospital.service;
 
 import br.pucminas.hospital.dto.AtualizarInternacaoRequest;
+import br.pucminas.hospital.exception.InternacaoAtivaException;
+import br.pucminas.hospital.exception.QuartoSemVagasException;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.Internacao;
+import br.pucminas.hospital.model.Quarto;
 import br.pucminas.hospital.repository.InternacaoRepository;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -28,12 +32,56 @@ public class InternacaoService {
         this.quartoService = quartoService;
     }
 
+    /**
+     * Interna um paciente em um quarto.
+     * Concorrência: usa lock otimista do Quarto (@Version). Se duas requisições disputarem a última vaga,
+     * a primeira persiste a ocupação e a segunda falha com OptimisticLockingFailureException, tratada como conflito.
+     * Em MongoDB standalone não há transação multi-documento nativa aqui; por isso a persistência usa compensação
+     * (desfaz ocupação se o save da internação falhar) para manter consistência.
+     */
+    public Internacao internar(String pacienteId, String quartoId) {
+        pacienteService.buscar(pacienteId);
+        Quarto quarto = quartoService.buscar(quartoId);
+
+        if (repository.existsByPacienteIdAndDataEfetivaAltaIsNull(pacienteId)) {
+            throw new InternacaoAtivaException(pacienteId);
+        }
+        if (!quarto.temVagaDisponivel()) {
+            throw new QuartoSemVagasException(quarto.getNumId() != null ? quarto.getNumId() : quartoId);
+        }
+
+        try {
+            quartoService.ocupar(quartoId);
+        } catch (OptimisticLockingFailureException | RegraNegocioException e) {
+            Quarto quartoAtual = quartoService.buscar(quartoId);
+            if (!quartoAtual.temVagaDisponivel()) {
+                throw new QuartoSemVagasException(quartoAtual.getNumId() != null ? quartoAtual.getNumId() : quartoId);
+            }
+            throw e;
+        }
+
+        Internacao internacao = new Internacao();
+        internacao.setPacienteId(pacienteId);
+        internacao.setQuartoId(quartoId);
+        internacao.setDataEntrada(LocalDate.now());
+        internacao.setDataEfetivaAlta(null);
+
+        try {
+            return repository.save(internacao);
+        } catch (RuntimeException e) {
+            quartoService.liberar(quartoId);
+            throw e;
+        }
+    }
+
     public Internacao criar(Internacao internacao) {
         pacienteService.buscar(internacao.getPacienteId());
-        profissionalService.buscar(internacao.getProfissionalId());
+        if (internacao.getProfissionalId() != null && !internacao.getProfissionalId().isBlank()) {
+            profissionalService.buscar(internacao.getProfissionalId());
+        }
 
         if (repository.existsByPacienteIdAndDataEfetivaAltaIsNull(internacao.getPacienteId())) {
-            throw new RegraNegocioException("O paciente já possui uma internação ativa.");
+            throw new InternacaoAtivaException(internacao.getPacienteId());
         }
         if (internacao.getDataEntrada() == null) {
             internacao.setDataEntrada(LocalDate.now());
@@ -43,15 +91,27 @@ public class InternacaoService {
             throw new RegraNegocioException("A data prevista de alta não pode ser anterior à data de entrada.");
         }
 
-        // Regras 4 e 5: quarto existente, com vaga (lança exceção se estiver lotado)
-        quartoService.ocupar(internacao.getQuartoId());
+        Quarto quarto = quartoService.buscar(internacao.getQuartoId());
+        if (!quarto.temVagaDisponivel()) {
+            throw new QuartoSemVagasException(quarto.getNumId() != null ? quarto.getNumId() : internacao.getQuartoId());
+        }
+
+        try {
+            quartoService.ocupar(internacao.getQuartoId());
+        } catch (OptimisticLockingFailureException | RegraNegocioException e) {
+            Quarto quartoAtual = quartoService.buscar(internacao.getQuartoId());
+            if (!quartoAtual.temVagaDisponivel()) {
+                throw new QuartoSemVagasException(quartoAtual.getNumId() != null ? quartoAtual.getNumId() : internacao.getQuartoId());
+            }
+            throw e;
+        }
 
         internacao.setId(null);
         internacao.setDataEfetivaAlta(null);
         try {
             return repository.save(internacao);
         } catch (RuntimeException e) {
-            quartoService.liberar(internacao.getQuartoId()); // desfaz a ocupação se o save falhar
+            quartoService.liberar(internacao.getQuartoId());
             throw e;
         }
     }
@@ -86,7 +146,6 @@ public class InternacaoService {
         try {
             quartoService.liberar(internacao.getQuartoId());
         } catch (RuntimeException e) {
-            // desfaz a alta se o quarto não puder ser liberado, para não ficar internação encerrada com leito ocupado
             salva.setDataEfetivaAlta(null);
             repository.save(salva);
             throw e;

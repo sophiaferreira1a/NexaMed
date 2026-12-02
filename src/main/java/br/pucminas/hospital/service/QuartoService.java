@@ -11,6 +11,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 @Service
 public class QuartoService {
@@ -40,6 +41,16 @@ public class QuartoService {
         return apenasDisponiveis
                 ? repository.findByTipoAndSituacao(tipo, SituacaoQuarto.DISPONIVEL)
                 : repository.findByTipo(tipo);
+    }
+
+    /** Ponto de extensão: se a pessoa 3 criar um filtro genérico, este método pode delegar a ele. */
+    public List<Quarto> listarFiltrados(Predicate<Quarto> filtro) {
+        return repository.findAll().stream().filter(filtro).toList();
+    }
+
+    public List<Quarto> listarQuartosDisponiveis() {
+        Predicate<Quarto> comVaga = Quarto::temVagaDisponivel;
+        return listarFiltrados(comVaga);
     }
 
     public Quarto buscar(String id) {

@@ -1,6 +1,7 @@
 package br.pucminas.hospital.service;
 
 import br.pucminas.hospital.dto.AtualizarInternacaoRequest;
+import br.pucminas.hospital.dto.HistoricoInternacaoResponse;
 import br.pucminas.hospital.exception.InternacaoAtivaException;
 import br.pucminas.hospital.exception.QuartoSemVagasException;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
@@ -156,5 +157,37 @@ public class InternacaoService {
             throw e;
         }
         return salva;
+    }
+
+    public List<HistoricoInternacaoResponse> listarHistoricoPorPaciente(String pacienteId) {
+        pacienteService.buscar(pacienteId);
+        return repository.findByPacienteId(pacienteId).stream()
+                .map(this::paraHistorico)
+                .toList();
+    }
+
+    public List<HistoricoInternacaoResponse> listarHistoricoPorQuarto(String quartoId) {
+        quartoService.buscar(quartoId);
+        return repository.findByQuartoId(quartoId).stream()
+                .map(this::paraHistorico)
+                .toList();
+    }
+
+    private HistoricoInternacaoResponse paraHistorico(Internacao internacao) {
+        String numeroQuarto = internacao.getQuartoId();
+        try {
+            Quarto quarto = quartoService.buscar(internacao.getQuartoId());
+            numeroQuarto = quarto.getNumId();
+        } catch (RuntimeException ignored) {
+            // mantém o id do quarto caso o registro do quarto não esteja disponível
+        }
+        return new HistoricoInternacaoResponse(
+                internacao.getId(),
+                internacao.getPacienteId(),
+                internacao.getQuartoId(),
+                numeroQuarto,
+                internacao.getDataEntrada(),
+                internacao.getDataSaida()
+        );
     }
 }

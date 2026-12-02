@@ -139,13 +139,18 @@ public class InternacaoService {
         return repository.save(internacao);
     }
 
+    public Internacao darAlta(String internacaoId) {
+        return darAlta(internacaoId, LocalDate.now());
+    }
+
     public Internacao darAlta(String id, LocalDate data) {
-        Internacao internacao = buscar(id);
-        internacao.darAlta(data);
+        Internacao internacao = buscar(id); // 404 se não existir
+        internacao.darAlta(data); // falha se já tiver alta
         Internacao salva = repository.save(internacao);
         try {
             quartoService.liberar(internacao.getQuartoId());
         } catch (RuntimeException e) {
+            // compensação: preserva histórico e evita estado inconsistente (alta registrada com leito ocupado)
             salva.setDataEfetivaAlta(null);
             repository.save(salva);
             throw e;

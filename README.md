@@ -96,3 +96,6 @@ O modelo também evolui a cada sprint, com novas modalidades e novos campos por 
 
 ## Erros
 `404` recurso não encontrado · `422` regra de negócio violada · `400` JSON/validação inválidos ou dado obrigatório ausente (ex.: paciente, profissional ou quarto não informado).
+
+## Módulo Internações e Quartos
+Documentação detalhada do módulo implementado por Sophia (internações, alta, histórico e quartos disponíveis): [`docs/modulo-internacoes-quartos.md`](docs/modulo-internacoes-quartos.md).

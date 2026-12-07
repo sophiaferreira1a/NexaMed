@@ -8,6 +8,7 @@ import br.pucminas.hospital.model.enums.SituacaoQuarto;
 import br.pucminas.hospital.model.enums.TipoQuarto;
 import br.pucminas.hospital.repository.QuartoRepository;
 import org.springframework.dao.OptimisticLockingFailureException;
+import br.pucminas.hospital.util.FiltroOrdenacao;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -33,7 +34,6 @@ public class QuartoService {
         return repository.save(quarto);
     }
 
-    /** Lista quartos, com filtros opcionais por tipo (ENFERMARIA, APARTAMENTO, UTI) e por disponibilidade. */
     public List<Quarto> listar(TipoQuarto tipo, boolean apenasDisponiveis) {
         if (tipo == null) {
             return apenasDisponiveis ? repository.findBySituacao(SituacaoQuarto.DISPONIVEL) : repository.findAll();
@@ -43,9 +43,8 @@ public class QuartoService {
                 : repository.findByTipo(tipo);
     }
 
-    /** Ponto de extensão: se a pessoa 3 criar um filtro genérico, este método pode delegar a ele. */
     public List<Quarto> listarFiltrados(Predicate<Quarto> filtro) {
-        return repository.findAll().stream().filter(filtro).toList();
+        return FiltroOrdenacao.filtrar(repository.findAll(), filtro);
     }
 
     public List<Quarto> listarQuartosDisponiveis() {

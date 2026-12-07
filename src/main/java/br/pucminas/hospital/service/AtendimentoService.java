@@ -3,6 +3,7 @@ package br.pucminas.hospital.service;
 import br.pucminas.hospital.dto.AtualizarAtendimentoRequest;
 import br.pucminas.hospital.dto.EncaminhamentoRequest;
 import br.pucminas.hospital.dto.ReagendamentoRequest;
+import br.pucminas.hospital.exception.AtendimentoIndisponivelException;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.AtEmergencia;
@@ -26,18 +27,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Regras comuns a consultas (rotina, especializada, emergência) e procedimentos cirúrgicos. */
 @Service
 public class AtendimentoService {
 
-    /** Valores aceitos no filtro "tipo", iguais aos usados no campo "tipo" do JSON. */
     private static final Map<String, Class<? extends Atendimento>> TIPOS = Map.of(
             "ROTINA", ConRotina.class,
             "ESPECIALIZADA", ConEspecializada.class,
             "EMERGENCIA", AtEmergencia.class,
             "CIRURGICO", ProCirurgico.class);
 
-    /** Emergências: prioridade mais alta primeiro; empate pela ordem de chegada. */
     private static final Comparator<AtEmergencia> ORDEM_DE_ATENDIMENTO = Comparator
             .comparing((AtEmergencia e) -> e.getPrioridade().ordinal()).reversed()
             .thenComparing(Atendimento::getData)
@@ -48,14 +46,13 @@ public class AtendimentoService {
     private final ProfissionalService profissionalService;
 
     public AtendimentoService(AtendimentoRepository repository,
-                              PacienteService pacienteService,
-                              ProfissionalService profissionalService) {
+                            PacienteService pacienteService,
+                            ProfissionalService profissionalService) {
         this.repository = repository;
         this.pacienteService = pacienteService;
         this.profissionalService = profissionalService;
     }
 
-    // ---------- criação ----------
 
     public Atendimento criarConsulta(Atendimento atendimento) {
         if (atendimento instanceof ProCirurgico) {
@@ -77,17 +74,13 @@ public class AtendimentoService {
         pacienteService.buscar(atendimento.getPacienteId());
         Profissional profissional = profissionalService.buscar(atendimento.getProfissionalId());
 
-        // Cada modalidade valida as próprias condições (polimorfismo).
         atendimento.validarCondicoes(profissional);
-        verificarConflito(atendimento.getProfissionalId(), atendimento.getData(), atendimento.getHorario(), null);
+        verificarAgenda(atendimento, atendimento.getData(), atendimento.getHorario(), null);
 
         atendimento.setId(null);
         return repository.save(atendimento);
     }
 
-    // ---------- consultas ----------
-
-    /** Lista consultas (sem procedimentos), com filtros opcionais por paciente, modalidade e situação. */
     public List<Atendimento> listarConsultas(String pacienteId, String tipo, String situacao) {
         List<Atendimento> todos = pacienteId == null ? repository.findAll() : repository.findByPacienteId(pacienteId);
         Class<? extends Atendimento> classe = tipo == null ? null : converterTipo(tipo);
@@ -101,10 +94,6 @@ public class AtendimentoService {
                 .toList();
     }
 
-    /**
-     * Atendimentos de emergência, do mais urgente para o menos urgente.
-     * Com "situacao" dá para separar os que aguardam avaliação dos já iniciados ou concluídos.
-     */
     public List<AtEmergencia> listarEmergencias(String situacao) {
         SituacaoEmergencia filtro = situacao == null ? null : converter(SituacaoEmergencia.class, situacao);
         return repository.findAll().stream()
@@ -123,10 +112,6 @@ public class AtendimentoService {
         return a;
     }
 
-    /**
-     * Uma consulta cancelada ou com falta não volta a ser agendada nem concluída:
-     * é criado um novo agendamento, ligado ao anterior por "reagendamentoDeId".
-     */
     public Atendimento reagendar(String consultaId, ReagendamentoRequest req) {
         Atendimento original = buscarConsulta(consultaId);
         if (!(original instanceof Consulta consulta)) {
@@ -135,10 +120,6 @@ public class AtendimentoService {
         return criar(consulta.criarReagendamento(req.data(), req.horario()));
     }
 
-    /**
-     * Encaminhamento do clínico geral: a partir de uma consulta de rotina em atendimento ou concluída,
-     * cria uma consulta especializada para o mesmo paciente com um especialista da área pedida.
-     */
     public Atendimento encaminhar(String consultaId, EncaminhamentoRequest req) {
         Atendimento origem = buscarConsulta(consultaId);
         if (!(origem instanceof ConRotina rotina)) {
@@ -162,8 +143,6 @@ public class AtendimentoService {
         return criar(especializada);
     }
 
-    // ---------- procedimentos ----------
-
     public List<Atendimento> listarProcedimentos(String profissionalId) {
         profissionalService.buscar(profissionalId);
         return repository.findByProfissionalId(profissionalId).stream()
@@ -178,9 +157,6 @@ public class AtendimentoService {
         return a;
     }
 
-    // ---------- atendimentos de um profissional ----------
-
-    /** Consultas e emergências atendidas por um profissional, com filtro opcional de situação. */
     public List<Atendimento> listarConsultasDoProfissional(String profissionalId, String situacao) {
         profissionalService.buscar(profissionalId);
         return repository.findByProfissionalId(profissionalId).stream()
@@ -189,14 +165,12 @@ public class AtendimentoService {
                 .toList();
     }
 
-    // ---------- operações comuns ----------
-
     public Atendimento atualizar(Atendimento atendimento, AtualizarAtendimentoRequest req) {
         LocalDate novaData = req.data() != null ? req.data() : atendimento.getData();
         LocalTime novoHorario = req.horario() != null ? req.horario() : atendimento.getHorario();
 
         if (!novaData.equals(atendimento.getData()) || !novoHorario.equals(atendimento.getHorario())) {
-            verificarConflito(atendimento.getProfissionalId(), novaData, novoHorario, atendimento.getId());
+            verificarAgenda(atendimento, novaData, novoHorario, atendimento.getId());
             atendimento.alterarAgendamento(novaData, novoHorario);
         }
         if (req.observacoes() != null) {
@@ -231,17 +205,31 @@ public class AtendimentoService {
         return repository.save(atendimento);
     }
 
-    // ---------- auxiliares ----------
-
     private Atendimento buscar(String id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Atendimento não encontrado: " + id));
     }
+    private void verificarAgenda(Atendimento atendimento, LocalDate data, LocalTime horario, String ignorarId) {
+        String quando = " em " + data + " às " + horario + ".";
 
-    /** Regra 3: um profissional não pode ter dois atendimentos no mesmo horário. */
-    private void verificarConflito(String profissionalId, LocalDate data, LocalTime horario, String ignorarId) {
-        if (!profissionalService.estaDisponivel(profissionalId, data, horario, ignorarId)) {
-            throw new RegraNegocioException("O profissional já possui um atendimento em " + data + " às " + horario + ".");
+        if (!profissionalService.estaDisponivel(atendimento.getProfissionalId(), data, horario, ignorarId)) {
+            throw new AtendimentoIndisponivelException("O profissional já possui um atendimento" + quando);
+        }
+        boolean pacienteOcupado = repository.findByPacienteIdAndDataAndHorario(atendimento.getPacienteId(), data, horario)
+                .stream()
+                .anyMatch(a -> a.ocupaHorario() && !a.getId().equals(ignorarId));
+        if (pacienteOcupado) {
+            throw new AtendimentoIndisponivelException("O paciente já possui outro atendimento simultâneo" + quando);
+        }
+        
+        if (atendimento instanceof ProCirurgico cirurgico && cirurgico.getSalaCirurgica() != null) {
+            boolean salaOcupada = repository.buscarPorSalaNoHorario(cirurgico.getSalaCirurgica(), data, horario)
+                    .stream()
+                    .anyMatch(a -> a.ocupaHorario() && !a.getId().equals(ignorarId));
+            if (salaOcupada) {
+                throw new AtendimentoIndisponivelException("A sala " + cirurgico.getSalaCirurgica()
+                        + " já está reservada" + quando);
+            }
         }
     }
 

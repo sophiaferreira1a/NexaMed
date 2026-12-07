@@ -25,6 +25,16 @@ public class GlobalExceptionHandler {
         return resposta(HttpStatus.UNPROCESSABLE_ENTITY, "REGRA_NEGOCIO", e.getMessage());
     }
 
+    @ExceptionHandler(AtendimentoIndisponivelException.class)
+    public ResponseEntity<Map<String, Object>> atendimentoIndisponivel(AtendimentoIndisponivelException e) {
+        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, "ATENDIMENTO_INDISPONIVEL", e.getMessage());
+    }
+
+    @ExceptionHandler(ProfissionalIncompativelException.class)
+    public ResponseEntity<Map<String, Object>> profissionalIncompativel(ProfissionalIncompativelException e) {
+        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, "PROFISSIONAL_INCOMPATIVEL", e.getMessage());
+    }
+
     @ExceptionHandler(RequisicaoInvalidaException.class)
     public ResponseEntity<Map<String, Object>> requisicaoInvalida(RequisicaoInvalidaException e) {
         return resposta(HttpStatus.BAD_REQUEST, "REQUISICAO_INVALIDA", e.getMessage());

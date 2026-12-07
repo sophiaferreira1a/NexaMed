@@ -1,5 +1,6 @@
 package br.pucminas.hospital.model;
 
+import br.pucminas.hospital.exception.ProfissionalIncompativelException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.Especialidade;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -11,7 +12,6 @@ import lombok.Setter;
 public class ConEspecializada extends Consulta {
     private Especialidade especialidade;
 
-    /** Consulta de rotina que originou o encaminhamento, quando houver. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String consultaOrigemId;
 
@@ -21,7 +21,7 @@ public class ConEspecializada extends Consulta {
             throw new RegraNegocioException("A especialidade do atendimento é obrigatória.");
         }
         if (!(profissional instanceof Especialista esp) || esp.getEspecialidade() != especialidade) {
-            throw new RegraNegocioException(
+            throw new ProfissionalIncompativelException(
                     "O profissional deve ser um especialista em " + especialidade + ".");
         }
     }

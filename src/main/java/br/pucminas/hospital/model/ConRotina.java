@@ -1,5 +1,6 @@
 package br.pucminas.hospital.model;
 
+import br.pucminas.hospital.exception.ProfissionalIncompativelException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.SituacaoConsulta;
 import lombok.Getter;
@@ -13,14 +14,13 @@ public class ConRotina extends Consulta {
     @Override
     public void validarCondicoes(Profissional profissional) {
         if (!(profissional instanceof ClinicoGeral)) {
-            throw new RegraNegocioException("Consulta de rotina deve ser realizada por um clínico geral.");
+            throw new ProfissionalIncompativelException("Consulta de rotina deve ser realizada por um clínico geral.");
         }
         if (motivo == null || motivo.isBlank()) {
             throw new RegraNegocioException("O motivo da consulta é obrigatório.");
         }
     }
 
-    /** O clínico geral só encaminha a partir de uma consulta que está em atendimento ou já foi concluída. */
     public boolean permiteEncaminhamento() {
         return getSituacao() == SituacaoConsulta.EM_ATENDIMENTO || getSituacao() == SituacaoConsulta.CONCLUIDA;
     }

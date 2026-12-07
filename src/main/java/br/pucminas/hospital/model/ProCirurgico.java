@@ -1,5 +1,6 @@
 package br.pucminas.hospital.model;
 
+import br.pucminas.hospital.exception.ProfissionalIncompativelException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.SituacaoProcedimento;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -16,6 +17,7 @@ public class ProCirurgico extends Atendimento {
     private String tipoCirurgia;
     private String observacoesPreOp;
     private String observacoesPosOp;
+    private String salaCirurgica;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private LocalDate dataEfetiva;
@@ -27,7 +29,11 @@ public class ProCirurgico extends Atendimento {
     @Override
     public void validarCondicoes(Profissional profissional) {
         if (!(profissional instanceof Cirurgiao)) {
-            throw new RegraNegocioException("Procedimento cirúrgico deve ter um cirurgião responsável.");
+            throw new ProfissionalIncompativelException(
+                    "Procedimento cirúrgico deve ter um cirurgião habilitado para cirurgia como responsável.");
+        }
+        if (salaCirurgica == null || salaCirurgica.isBlank()) {
+            throw new RegraNegocioException("A sala cirúrgica é obrigatória.");
         }
         if (descricaoProcedimento == null || descricaoProcedimento.isBlank()) {
             throw new RegraNegocioException("A descrição do procedimento é obrigatória.");
@@ -52,7 +58,6 @@ public class ProCirurgico extends Atendimento {
         return situacao == SituacaoProcedimento.EM_ANDAMENTO || situacao == SituacaoProcedimento.CONCLUIDO;
     }
 
-    /** Descrição e tipo da cirurgia podem ser corrigidos enquanto o procedimento está agendado. */
     public void alterarDadosDoProcedimento(String novaDescricao, String novoTipo) {
         if (situacao != SituacaoProcedimento.AGENDADO) {
             throw new RegraNegocioException("Descrição e tipo só podem ser alterados antes do início do procedimento.");
@@ -71,7 +76,6 @@ public class ProCirurgico extends Atendimento {
         }
     }
 
-    /** Observações pré-operatórias: registradas enquanto o procedimento ainda está agendado. */
     public void registrarObservacoesPreOp(String texto) {
         if (situacao != SituacaoProcedimento.AGENDADO) {
             throw new RegraNegocioException("Observações pré-operatórias só podem ser registradas antes do início.");
@@ -79,7 +83,6 @@ public class ProCirurgico extends Atendimento {
         observacoesPreOp = texto;
     }
 
-    /** Observações pós-operatórias: registradas depois que o procedimento foi iniciado. */
     public void registrarObservacoesPosOp(String texto) {
         if (situacao != SituacaoProcedimento.EM_ANDAMENTO && situacao != SituacaoProcedimento.CONCLUIDO) {
             throw new RegraNegocioException("Observações pós-operatórias só podem ser registradas após o início.");

@@ -99,3 +99,6 @@ O modelo também evolui a cada sprint, com novas modalidades e novos campos por 
 
 ## Módulo Internações e Quartos
 Documentação detalhada do módulo implementado por Sophia (internações, alta, histórico e quartos disponíveis): [`docs/modulo-internacoes-quartos.md`](docs/modulo-internacoes-quartos.md).
+
+## Módulo Agendamento
+Documentação detalhada do agendamento de consultas e procedimentos cirúrgicos (regras, endpoints, exemplos de erro, testes e limitações): [`docs/modulo-agendamento.md`](docs/modulo-agendamento.md).

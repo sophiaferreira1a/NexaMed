@@ -22,41 +22,244 @@
         </aside>
         <main class="content">
             <h1>Consultas</h1>
+            <div id="mensagem"></div>
+
             <section class="card">
                 <h2>Agendar consulta</h2>
-                <form class="form">
-                    <label>Paciente<select><option value="">Selecione</option><option>Maria Silva</option><option>João Souza</option><option>Ana Pereira</option></select></label>
-                    <label>Profissional responsável<select><option value="">Selecione</option><option>Dr. Carlos Lima (Cardiologia)</option><option>Dra. Paula Rocha (Pediatria)</option></select></label>
-                    <label>Data<input type="date" placeholder=""></label>
-                    <label>Horário<input type="time" placeholder=""></label>
-                    <label>Motivo da consulta<input type="text" placeholder="Ex.: dor no peito"></label>
-                    <label>Observações médicas<textarea rows="3"></textarea></label>
+                <form id="formConsulta" class="form">
+                    <label>Paciente
+                        <select id="pacienteConsulta" required></select>
+                    </label>
+                    <label>Modalidade
+                        <select id="tipoConsulta">
+                            <option value="ROTINA">Rotina (clínico geral)</option>
+                            <option value="ESPECIALIZADA">Especializada</option>
+                        </select>
+                    </label>
+                    <label id="campoEspecialidade" style="display:none">Especialidade
+                        <select id="especialidade">
+                            <option value="CARDIOLOGIA">Cardiologia</option>
+                            <option value="NEUROLOGIA">Neurologia</option>
+                            <option value="ORTOPEDIA">Ortopedia</option>
+                        </select>
+                    </label>
+                    <label>Profissional
+                        <select id="profissionalConsulta" required></select>
+                    </label>
+                    <label>Data<input type="date" id="dataConsulta" required></label>
+                    <label>Horário<input type="time" id="horarioConsulta" required></label>
+                    <label id="campoMotivo">Motivo da consulta<input type="text" id="motivoConsulta" placeholder="Ex.: dor no peito"></label>
                     <div class="actions">
-                        <button type="submit">Agendar consulta</button><button type="reset" class="secondary">Limpar</button>
+                        <button type="submit">Agendar consulta</button>
+                        <button type="reset" class="secondary">Limpar</button>
                     </div>
                 </form>
             </section>
+
+            <section class="card">
+                <h2>Agendar procedimento cirúrgico</h2>
+                <form id="formCirurgia" class="form">
+                    <label>Paciente
+                        <select id="pacienteCirurgia" required></select>
+                    </label>
+                    <label>Cirurgião responsável
+                        <select id="cirurgiaoId" required></select>
+                    </label>
+                    <label>Descrição do procedimento<input type="text" id="descricaoProcedimento" required></label>
+                    <label>Tipo de cirurgia<input type="text" id="tipoCirurgia" placeholder="Ex.: Eletiva" required></label>
+                    <label>Sala cirúrgica<input type="text" id="salaCirurgica" placeholder="Ex.: SALA-1" required></label>
+                    <label>Data<input type="date" id="dataCirurgia" required></label>
+                    <label>Horário<input type="time" id="horarioCirurgia" required></label>
+                    <div class="actions">
+                        <button type="submit">Agendar procedimento</button>
+                        <button type="reset" class="secondary">Limpar</button>
+                    </div>
+                </form>
+            </section>
+
             <section class="card">
                 <h2>Consultas agendadas</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>Paciente</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Motivo</th><th>Ações</th></tr></thead>
-                        <tbody>
-                            <tr>
-                                <td>Maria Silva</td><td>Dr. Carlos Lima</td><td>10/10/2026</td><td>09:00</td><td>Dor no peito</td><td><button class="secondary">Editar</button> <button class="danger">Excluir</button></td>
-                            </tr>
-                            <tr>
-                                <td>João Souza</td><td>Dra. Paula Rocha</td><td>10/10/2026</td><td>10:30</td><td>Retorno</td><td><button class="secondary">Editar</button> <button class="danger">Excluir</button></td>
-                            </tr>
-                            <tr>
-                                <td>Ana Pereira</td><td>Dr. Carlos Lima</td><td>11/10/2026</td><td>14:00</td><td>Exames de rotina</td><td><button class="secondary">Editar</button> <button class="danger">Excluir</button></td>
-                            </tr>
-                        </tbody>
+                            <tr><th>Modalidade</th><th>Paciente</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Situação</th></tr>
+                        </thead>
+                        <tbody id="tabelaConsultas"></tbody>
                     </table>
                 </div>
             </section>
         </main>
     </div>
+
+    <script>
+      const API = '';
+      const msg = document.getElementById('mensagem');
+      const tipoConsulta = document.getElementById('tipoConsulta');
+      const especialidade = document.getElementById('especialidade');
+      const profissionalConsulta = document.getElementById('profissionalConsulta');
+      let pacientes = [];
+      let profissionais = [];
+
+      function mostrarMensagem(texto, tipo = 'erro') {
+        msg.className = 'msg ' + tipo;
+        msg.textContent = texto;
+        setTimeout(() => { if (msg.textContent === texto) { msg.textContent = ''; msg.className = ''; } }, 6000);
+      }
+
+      async function lerErro(res) {
+        try {
+          const body = await res.json();
+          return body.mensagem || body.erro || 'Erro na requisição.';
+        } catch {
+          return 'Erro na requisição.';
+        }
+      }
+
+      function formatarData(data) {
+        if (!data) return '-';
+        const [ano, mes, dia] = data.split('-');
+        return `${dia}/${mes}/${ano}`;
+      }
+
+      function preencherSelect(select, itens, rotulo, textoVazio) {
+        select.innerHTML = '';
+        select.add(new Option(textoVazio, ''));
+        itens.forEach(item => select.add(new Option(rotulo(item), item.id)));
+      }
+
+      function nomeDo(lista, id) {
+        const item = lista.find(i => i.id === id);
+        return item ? item.nome : id;
+      }
+
+      function profissionaisDaModalidade() {
+        if (tipoConsulta.value === 'ROTINA') {
+          return profissionais.filter(p => p.tipo === 'CLINICO_GERAL');
+        }
+        return profissionais.filter(p => p.tipo === 'ESPECIALISTA' && p.especialidade === especialidade.value);
+      }
+
+      function atualizarFormularioConsulta() {
+        const rotina = tipoConsulta.value === 'ROTINA';
+        document.getElementById('campoEspecialidade').style.display = rotina ? 'none' : '';
+        document.getElementById('campoMotivo').style.display = rotina ? '' : 'none';
+        preencherSelect(profissionalConsulta, profissionaisDaModalidade(),
+          p => p.nome, 'Selecione');
+      }
+
+      async function carregarBase() {
+        const [resPacientes, resProfissionais] = await Promise.all([
+          fetch(`${API}/pacientes`), fetch(`${API}/profissionais`)
+        ]);
+        if (!resPacientes.ok) throw new Error(await lerErro(resPacientes));
+        if (!resProfissionais.ok) throw new Error(await lerErro(resProfissionais));
+        pacientes = await resPacientes.json();
+        profissionais = await resProfissionais.json();
+
+        preencherSelect(document.getElementById('pacienteConsulta'), pacientes, p => p.nome, 'Selecione');
+        preencherSelect(document.getElementById('pacienteCirurgia'), pacientes, p => p.nome, 'Selecione');
+        preencherSelect(document.getElementById('cirurgiaoId'),
+          profissionais.filter(p => p.tipo === 'CIRURGIAO'), p => p.nome, 'Selecione');
+        atualizarFormularioConsulta();
+      }
+
+      async function carregarConsultas() {
+        const tbody = document.getElementById('tabelaConsultas');
+        const res = await fetch(`${API}/consultas`);
+        if (!res.ok) throw new Error(await lerErro(res));
+        const consultas = await res.json();
+
+        tbody.innerHTML = '';
+        if (consultas.length === 0) {
+          const linha = document.createElement('tr');
+          const celula = document.createElement('td');
+          celula.colSpan = 6;
+          celula.textContent = 'Nenhuma consulta agendada.';
+          linha.appendChild(celula);
+          tbody.appendChild(linha);
+          return;
+        }
+        consultas.forEach(c => {
+          const linha = document.createElement('tr');
+          [
+            c.tipo,
+            nomeDo(pacientes, c.pacienteId),
+            nomeDo(profissionais, c.profissionalId),
+            formatarData(c.data),
+            (c.horario || '').slice(0, 5),
+            c.situacao || '-'
+          ].forEach(texto => {
+            const td = document.createElement('td');
+            td.textContent = texto;
+            linha.appendChild(td);
+          });
+          tbody.appendChild(linha);
+        });
+      }
+
+      async function enviarAgendamento(url, payload, sucesso, formulario) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(await lerErro(res));
+          formulario.reset();
+          atualizarFormularioConsulta();
+          mostrarMensagem(sucesso, 'sucesso');
+          await carregarConsultas();
+        } catch (err) {
+          mostrarMensagem(err.message);
+        }
+      }
+
+      tipoConsulta.addEventListener('change', atualizarFormularioConsulta);
+      especialidade.addEventListener('change', atualizarFormularioConsulta);
+
+      document.getElementById('formConsulta').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rotina = tipoConsulta.value === 'ROTINA';
+        const payload = {
+          tipo: tipoConsulta.value,
+          pacienteId: document.getElementById('pacienteConsulta').value,
+          profissionalId: profissionalConsulta.value,
+          data: document.getElementById('dataConsulta').value,
+          horario: document.getElementById('horarioConsulta').value
+        };
+        if (rotina) {
+          payload.motivo = document.getElementById('motivoConsulta').value;
+        } else {
+          payload.especialidade = especialidade.value;
+        }
+        enviarAgendamento(`${API}/consultas`, payload, 'Consulta agendada com sucesso.', e.target);
+      });
+
+      document.getElementById('formCirurgia').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cirurgiaoId = document.getElementById('cirurgiaoId').value;
+        const payload = {
+          tipo: 'CIRURGICO',
+          pacienteId: document.getElementById('pacienteCirurgia').value,
+          data: document.getElementById('dataCirurgia').value,
+          horario: document.getElementById('horarioCirurgia').value,
+          descricaoProcedimento: document.getElementById('descricaoProcedimento').value,
+          tipoCirurgia: document.getElementById('tipoCirurgia').value,
+          salaCirurgica: document.getElementById('salaCirurgica').value
+        };
+        enviarAgendamento(`${API}/profissionais/${cirurgiaoId}/procedimentos`, payload,
+          'Procedimento agendado com sucesso.', e.target);
+      });
+
+      async function init() {
+        try {
+          await carregarBase();
+          await carregarConsultas();
+        } catch (err) {
+          mostrarMensagem(err.message);
+        }
+      }
+      init();
+    </script>
 </body>
 </html>

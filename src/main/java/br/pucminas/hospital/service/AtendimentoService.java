@@ -18,14 +18,16 @@ import br.pucminas.hospital.model.enums.SituacaoConsulta;
 import br.pucminas.hospital.model.enums.SituacaoEmergencia;
 import br.pucminas.hospital.model.enums.SituacaoProcedimento;
 import br.pucminas.hospital.repository.AtendimentoRepository;
+import br.pucminas.hospital.util.CriteriosAtendimento;
+import br.pucminas.hospital.util.FiltroOrdenacao;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 @Service
 public class AtendimentoService {
@@ -35,11 +37,6 @@ public class AtendimentoService {
             "ESPECIALIZADA", ConEspecializada.class,
             "EMERGENCIA", AtEmergencia.class,
             "CIRURGICO", ProCirurgico.class);
-
-    private static final Comparator<AtEmergencia> ORDEM_DE_ATENDIMENTO = Comparator
-            .comparing((AtEmergencia e) -> e.getPrioridade().ordinal()).reversed()
-            .thenComparing(Atendimento::getData)
-            .thenComparing(Atendimento::getHorario);
 
     private final AtendimentoRepository repository;
     private final PacienteService pacienteService;
@@ -81,27 +78,33 @@ public class AtendimentoService {
         return repository.save(atendimento);
     }
 
-    public List<Atendimento> listarConsultas(String pacienteId, String tipo, String situacao) {
-        List<Atendimento> todos = pacienteId == null ? repository.findAll() : repository.findByPacienteId(pacienteId);
+    /** Lista consultas (sem procedimentos), com filtros opcionais por paciente, profissional, modalidade e situação. */
+    public List<Atendimento> listarConsultas(String pacienteId, String profissionalId, String tipo, String situacao) {
         Class<? extends Atendimento> classe = tipo == null ? null : converterTipo(tipo);
         if (classe == ProCirurgico.class) {
             throw new RegraNegocioException("Procedimentos cirúrgicos são listados em /profissionais/{id}/procedimentos.");
         }
-        return todos.stream()
-                .filter(a -> !(a instanceof ProCirurgico))
-                .filter(a -> classe == null || classe.isInstance(a))
-                .filter(a -> situacao == null || a.situacaoAtual().name().equalsIgnoreCase(situacao.trim()))
-                .toList();
+        Predicate<Atendimento> criterio = FiltroOrdenacao.todos(
+                CriteriosAtendimento.apenasConsultas(),
+                pacienteId == null ? null : CriteriosAtendimento.doPaciente(pacienteId),
+                profissionalId == null ? null : CriteriosAtendimento.doProfissional(profissionalId),
+                classe == null ? null : CriteriosAtendimento.daModalidade(classe),
+                situacao == null ? null : CriteriosAtendimento.naSituacao(situacao));
+        return FiltroOrdenacao.filtrar(repository.findAll(), criterio);
     }
 
+    /**
+     * Atendimentos de emergência, do mais urgente para o menos urgente.
+     * Com "situacao" dá para separar os que aguardam avaliação dos já iniciados ou concluídos.
+     */
     public List<AtEmergencia> listarEmergencias(String situacao) {
         SituacaoEmergencia filtro = situacao == null ? null : converter(SituacaoEmergencia.class, situacao);
-        return repository.findAll().stream()
-                .filter(a -> a instanceof AtEmergencia)
-                .map(a -> (AtEmergencia) a)
-                .filter(e -> filtro == null || e.getSituacao() == filtro)
-                .sorted(ORDEM_DE_ATENDIMENTO)
-                .toList();
+        List<AtEmergencia> emergencias = FiltroOrdenacao.mapear(
+                FiltroOrdenacao.filtrar(repository.findAll(), CriteriosAtendimento.daModalidade(AtEmergencia.class)),
+                x -> (AtEmergencia) x);
+        return FiltroOrdenacao.ordenar(
+                FiltroOrdenacao.filtrar(emergencias, e -> filtro == null || e.getSituacao() == filtro),
+                CriteriosAtendimento.emergenciaPorPrioridade());
     }
 
     public Atendimento buscarConsulta(String id) {
@@ -159,10 +162,9 @@ public class AtendimentoService {
 
     public List<Atendimento> listarConsultasDoProfissional(String profissionalId, String situacao) {
         profissionalService.buscar(profissionalId);
-        return repository.findByProfissionalId(profissionalId).stream()
-                .filter(a -> !(a instanceof ProCirurgico))
-                .filter(a -> situacao == null || a.situacaoAtual().name().equalsIgnoreCase(situacao.trim()))
-                .toList();
+        return FiltroOrdenacao.filtrar(repository.findByProfissionalId(profissionalId), FiltroOrdenacao.todos(
+                CriteriosAtendimento.apenasConsultas(),
+                situacao == null ? null : CriteriosAtendimento.naSituacao(situacao)));
     }
 
     public Atendimento atualizar(Atendimento atendimento, AtualizarAtendimentoRequest req) {

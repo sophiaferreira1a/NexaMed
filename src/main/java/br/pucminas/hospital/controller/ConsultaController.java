@@ -34,15 +34,15 @@ public class ConsultaController {
         return service.criarConsulta(consulta);
     }
 
-    /** Filtros opcionais: ?pacienteId=...&tipo=ROTINA|ESPECIALIZADA|EMERGENCIA&situacao=AGENDADA... */
+
     @GetMapping
     public List<Atendimento> listar(@RequestParam(required = false) String pacienteId,
+                                    @RequestParam(required = false) String profissionalId,
                                     @RequestParam(required = false) String tipo,
                                     @RequestParam(required = false) String situacao) {
-        return service.listarConsultas(pacienteId, tipo, situacao);
+        return service.listarConsultas(pacienteId, profissionalId, tipo, situacao);
     }
 
-    /** Emergências da mais urgente para a menos urgente. Ex.: ?situacao=AGUARDANDO_AVALIACAO */
     @GetMapping("/emergencias")
     public List<AtEmergencia> listarEmergencias(@RequestParam(required = false) String situacao) {
         return service.listarEmergencias(situacao);
@@ -63,14 +63,12 @@ public class ConsultaController {
         return service.alterarSituacao(service.buscarConsulta(id), req.situacao());
     }
 
-    /** Novo agendamento para uma consulta cancelada ou com falta. */
     @PostMapping("/{id}/reagendamento")
     @ResponseStatus(HttpStatus.CREATED)
     public Atendimento reagendar(@PathVariable String id, @Valid @RequestBody ReagendamentoRequest req) {
         return service.reagendar(id, req);
     }
 
-    /** Clínico geral encaminha o paciente de uma consulta de rotina para um especialista. */
     @PostMapping("/{id}/encaminhamento")
     @ResponseStatus(HttpStatus.CREATED)
     public Atendimento encaminhar(@PathVariable String id, @Valid @RequestBody EncaminhamentoRequest req) {

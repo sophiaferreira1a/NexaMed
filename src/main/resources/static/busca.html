@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexaMed - Busca e filtros</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <h2>NexaMed</h2>
+            <nav>
+                <a href="index.html">Início</a>
+                <a href="pacientes.html">Pacientes</a>
+                <a href="profissionais.html">Profissionais</a>
+                <a href="quartos.html">Quartos</a>
+                <a href="consultas.html">Consultas</a>
+                <a href="internacoes.html">Internações</a>
+                <a href="busca.html" class="active">Busca e filtros</a>
+                <a href="indicadores.html">Indicadores</a>
+                <a href="historico.html">Histórico médico</a>
+            </nav>
+        </aside>
+        <main class="content">
+            <h1>Busca e filtros</h1>
+            <div id="mensagem"></div>
+            <section class="card">
+                <h2>Atendimentos</h2>
+                <form id="formFiltro" class="form">
+                    <label>Paciente<select id="fPaciente"><option value="">Todos</option></select></label>
+                    <label>Profissional responsável<select id="fProfissional"><option value="">Todos</option></select></label>
+                    <label>Modalidade
+                        <select id="fTipo">
+                            <option value="">Todas</option>
+                            <option value="ROTINA">ROTINA</option>
+                            <option value="ESPECIALIZADA">ESPECIALIZADA</option>
+                            <option value="EMERGENCIA">EMERGENCIA</option>
+                        </select>
+                    </label>
+                    <label>Situação
+                        <select id="fSituacao">
+                            <option value="">Todas</option>
+                            <option>AGENDADA</option><option>CONFIRMADA</option><option>EM_ATENDIMENTO</option>
+                            <option>CONCLUIDA</option><option>CANCELADA</option><option>NAO_COMPARECEU</option>
+                            <option>AGUARDANDO_AVALIACAO</option><option>INICIADO</option><option>CONCLUIDO</option>
+                        </select>
+                    </label>
+                    <div class="actions">
+                        <button type="submit">Buscar</button>
+                        <button type="reset" class="secondary" id="limpar">Limpar</button>
+                    </div>
+                </form>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Modalidade</th><th>Paciente</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Situação</th></tr></thead>
+                        <tbody id="tabelaAtendimentos"><tr><td colspan="6" class="muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Emergências por prioridade</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Prioridade</th><th>Paciente</th><th>Data</th><th>Horário</th><th>Situação</th></tr></thead>
+                        <tbody id="tabelaEmergencias"><tr><td colspan="5" class="muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Quartos disponíveis para internação</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Número</th><th>Andar</th><th>Tipo</th><th>Vagas</th></tr></thead>
+                        <tbody id="tabelaQuartos"><tr><td colspan="4" class="muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script>
+        const API = '';
+        const nomesPacientes = {};
+        const nomesProfissionais = {};
+
+        function msg(texto) {
+            const el = document.getElementById('mensagem');
+            el.textContent = texto || '';
+            el.className = texto ? 'msg erro' : '';
+        }
+
+        async function get(url) {
+            const res = await fetch(API + url);
+            if (!res.ok) {
+                let detalhe = '';
+                try { const j = await res.json(); detalhe = j.mensagem || j.message || ''; } catch (e) { }
+                throw new Error(detalhe || ('Erro ' + res.status));
+            }
+            return res.json();
+        }
+
+        // cria linha usando textContent (nada do servidor vira HTML)
+        function linha(tbody, valores) {
+            const tr = document.createElement('tr');
+            valores.forEach(v => {
+                const td = document.createElement('td');
+                td.textContent = v == null ? '' : v;
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        }
+
+        function vazio(tbody, colunas) {
+            tbody.innerHTML = '';
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = colunas;
+            td.className = 'muted';
+            td.textContent = 'Nenhum resultado.';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        }
+
+        function preencheSelect(id, itens, nomes) {
+            const sel = document.getElementById(id);
+            itens.forEach(i => {
+                nomes[i.id] = i.nome;
+                const o = document.createElement('option');
+                o.value = i.id;
+                o.textContent = i.nome;
+                sel.appendChild(o);
+            });
+        }
+
+        async function buscarAtendimentos() {
+            const params = new URLSearchParams();
+            [['pacienteId', 'fPaciente'], ['profissionalId', 'fProfissional'], ['tipo', 'fTipo'], ['situacao', 'fSituacao']]
+                .forEach(([nome, id]) => { const v = document.getElementById(id).value; if (v) params.set(nome, v); });
+            const tbody = document.getElementById('tabelaAtendimentos');
+            try {
+                msg('');
+                const lista = await get('/consultas?' + params.toString());
+                tbody.innerHTML = '';
+                if (!lista.length) return vazio(tbody, 6);
+                lista.forEach(a => linha(tbody, [a.tipo, nomesPacientes[a.pacienteId] || a.pacienteId,
+                    nomesProfissionais[a.profissionalId] || a.profissionalId, a.data, a.horario, a.situacao]));
+            } catch (e) { msg(e.message); }
+        }
+
+        async function carregarEmergencias() {
+            const tbody = document.getElementById('tabelaEmergencias');
+            try {
+                const lista = await get('/consultas/emergencias');
+                tbody.innerHTML = '';
+                if (!lista.length) return vazio(tbody, 5);
+                lista.forEach(e => linha(tbody, [e.prioridade, nomesPacientes[e.pacienteId] || e.pacienteId, e.data, e.horario, e.situacao]));
+            } catch (e) { msg(e.message); }
+        }
+
+        async function carregarQuartos() {
+            const tbody = document.getElementById('tabelaQuartos');
+            try {
+                const lista = await get('/quartos/disponiveis');
+                tbody.innerHTML = '';
+                if (!lista.length) return vazio(tbody, 4);
+                lista.forEach(q => linha(tbody, [q.numId, q.andar, q.tipo, (q.capacidadeMax - q.ocupacaoAtual) + ' de ' + q.capacidadeMax]));
+            } catch (e) { msg(e.message); }
+        }
+
+        document.getElementById('formFiltro').addEventListener('submit', ev => { ev.preventDefault(); buscarAtendimentos(); });
+        document.getElementById('limpar').addEventListener('click', () => setTimeout(buscarAtendimentos, 0));
+
+        (async function iniciar() {
+            try {
+                preencheSelect('fPaciente', await get('/pacientes'), nomesPacientes);
+                preencheSelect('fProfissional', await get('/profissionais'), nomesProfissionais);
+            } catch (e) { msg(e.message); }
+            buscarAtendimentos();
+            carregarEmergencias();
+            carregarQuartos();
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexaMed - Indicadores</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <h2>NexaMed</h2>
+            <nav>
+                <a href="index.html">Início</a>
+                <a href="pacientes.html">Pacientes</a>
+                <a href="profissionais.html">Profissionais</a>
+                <a href="quartos.html">Quartos</a>
+                <a href="consultas.html">Consultas</a>
+                <a href="internacoes.html">Internações</a>
+                <a href="busca.html">Busca e filtros</a>
+                <a href="indicadores.html" class="active">Indicadores</a>
+                <a href="historico.html">Histórico médico</a>
+            </nav>
+        </aside>
+        <main class="content">
+            <h1>Indicadores</h1>
+            <div id="mensagem"></div>
+            <section class="card">
+                <h2>Consultas realizadas em um período</h2>
+                <form id="formPeriodo" class="form">
+                    <label>De<input id="inicio" type="date"></label>
+                    <label>Até<input id="fim" type="date"></label>
+                    <div class="actions"><button type="submit">Calcular</button></div>
+                </form>
+                <p>Total no período: <strong id="totalPeriodo">-</strong></p>
+            </section>
+
+            <section class="grid">
+                <div class="tile"><span>Quartos disponíveis</span><strong id="qDisp">-</strong></div>
+                <div class="tile"><span>Quartos ocupados</span><strong id="qOcup">-</strong></div>
+                <div class="tile"><span>Total de quartos</span><strong id="qTotal">-</strong></div>
+            </section>
+
+            <section class="card">
+                <h2>Atendimentos por modalidade</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Modalidade</th><th>Quantidade</th></tr></thead>
+                        <tbody id="tabelaModalidade"><tr><td colspan="2" class="muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Atendimentos por profissional</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Profissional</th><th>Quantidade</th></tr></thead>
+                        <tbody id="tabelaProfissional"><tr><td colspan="2" class="muted">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script>
+        const API = '';
+
+        function msg(texto) {
+            const el = document.getElementById('mensagem');
+            el.textContent = texto || '';
+            el.className = texto ? 'msg erro' : '';
+        }
+
+        async function get(url) {
+            const res = await fetch(API + url);
+            if (!res.ok) {
+                let detalhe = '';
+                try { const j = await res.json(); detalhe = j.mensagem || j.message || ''; } catch (e) { }
+                throw new Error(detalhe || ('Erro ' + res.status));
+            }
+            return res.json();
+        }
+
+        function linha(tbody, valores) {
+            const tr = document.createElement('tr');
+            valores.forEach(v => {
+                const td = document.createElement('td');
+                td.textContent = v;
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        }
+
+        async function carregarPeriodo() {
+            const params = new URLSearchParams();
+            const ini = document.getElementById('inicio').value;
+            const fim = document.getElementById('fim').value;
+            if (ini) params.set('inicio', ini);
+            if (fim) params.set('fim', fim);
+            try {
+                msg('');
+                const r = await get('/indicadores/consultas-realizadas?' + params.toString());
+                document.getElementById('totalPeriodo').textContent = r.total;
+            } catch (e) { msg(e.message); }
+        }
+
+        async function carregarQuartos() {
+            const q = await get('/indicadores/quartos');
+            document.getElementById('qDisp').textContent = q.disponiveis;
+            document.getElementById('qOcup').textContent = q.ocupados;
+            document.getElementById('qTotal').textContent = q.total;
+        }
+
+        async function carregarModalidade() {
+            const tbody = document.getElementById('tabelaModalidade');
+            const m = await get('/indicadores/por-modalidade');
+            tbody.innerHTML = '';
+            Object.entries(m).forEach(([nome, qtd]) => linha(tbody, [nome, qtd]));
+        }
+
+        async function carregarProfissional() {
+            const tbody = document.getElementById('tabelaProfissional');
+            const lista = await get('/indicadores/por-profissional');
+            tbody.innerHTML = '';
+            lista.forEach(p => linha(tbody, [p.nome, p.total]));
+        }
+
+        document.getElementById('formPeriodo').addEventListener('submit', ev => { ev.preventDefault(); carregarPeriodo(); });
+
+        Promise.all([carregarPeriodo(), carregarQuartos(), carregarModalidade(), carregarProfissional()])
+            .catch(e => msg(e.message));
+    </script>
+</body>
+</html>
